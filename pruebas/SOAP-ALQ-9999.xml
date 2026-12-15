@@ -1,0 +1,1 @@
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:b="urn:bicicletas"><soapenv:Header/><soapenv:Body><b:consultarAlquilerPorCodigo><codigo>ALQ-9999</codigo></b:consultarAlquilerPorCodigo></soapenv:Body></soapenv:Envelope>

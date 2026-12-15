@@ -1,0 +1,229 @@
+{
+  "info": {
+    "name": "Alquiler bicicletas",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "token",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Login admin",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"admin\", \"password\": \"Admin123!\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.collectionVariables.set(\"token\", pm.response.json().token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login usuario",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"usuario\", \"password\": \"User123!\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.collectionVariables.set(\"token\", pm.response.json().token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Listar",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{base}}/api/v1/alquileres"
+      }
+    },
+    {
+      "name": "Bicicletas",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{base}}/api/v1/bicicletas"
+      }
+    },
+    {
+      "name": "Consultar",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{base}}/api/v1/alquileres/1"
+      }
+    },
+    {
+      "name": "Crear 201",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/v1/alquileres",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"codigo\": \"ALQ-0006\", \"usuarioCedula\": \"1700000006\", \"fechaInicio\": \"2026-12-15T10:00:00\", \"horas\": 2, \"estado\": \"ACTIVO\", \"bicicletaId\": 2}"
+        }
+      }
+    },
+    {
+      "name": "Editar",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/v1/alquileres/1",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"codigo\": \"ALQ-0001\", \"usuarioCedula\": \"1700000006\", \"fechaInicio\": \"2026-12-15T10:00:00\", \"horas\": 2, \"estado\": \"ACTIVO\", \"bicicletaId\": 1}"
+        }
+      }
+    },
+    {
+      "name": "400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/v1/alquileres",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"codigo\": \"ALQ-0006\", \"usuarioCedula\": \"1700000006\", \"fechaInicio\": \"2026-12-15T10:00:00\", \"horas\": 13, \"estado\": \"ACTIVO\", \"bicicletaId\": 2}"
+        }
+      }
+    },
+    {
+      "name": "409",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/v1/alquileres",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"codigo\": \"ALQ-0099\", \"usuarioCedula\": \"1700000006\", \"fechaInicio\": \"2026-12-15T10:00:00\", \"horas\": 2, \"estado\": \"ACTIVO\", \"bicicletaId\": 1}"
+        }
+      }
+    },
+    {
+      "name": "404",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{base}}/api/v1/alquileres/9999"
+      }
+    },
+    {
+      "name": "401",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/v1/alquileres"
+      }
+    },
+    {
+      "name": "Eliminar 204 admin o 403 usuario",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{base}}/api/v1/alquileres/5"
+      }
+    }
+  ]
+}
