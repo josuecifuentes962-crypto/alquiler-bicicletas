@@ -1,228 +1,1146 @@
 {
   "info": {
-    "name": "Alquiler bicicletas",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    "name": "BiciQuito · Tema 5",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Proyecto 5. Ejecuta las consultas REST y SOAP con Send. Cada solicitud solicita el JWT del rol que le corresponde si hace falta. En la carpeta CRUD ejecuta las solicitudes en orden desde Crear. Para correr toda la colección usa la semilla de bd.sql, con ALQ-0006 libre y BIC-002 disponible. Los códigos de error indicados son resultados esperados."
   },
   "variable": [
     {
-      "key": "base",
-      "value": "http://localhost:8080"
+      "key": "biciUrl",
+      "value": "http://127.0.0.1:8080"
     },
     {
-      "key": "token",
+      "key": "biciClaveUsuario",
+      "value": "User123!"
+    },
+    {
+      "key": "biciClaveAdmin",
+      "value": "Admin123!"
+    },
+    {
+      "key": "biciIdPrueba",
       "value": ""
     }
   ],
   "item": [
     {
-      "name": "Login admin",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{base}}/api/auth/login",
-        "body": {
-          "mode": "raw",
-          "raw": "{\"username\": \"admin\", \"password\": \"Admin123!\"}"
-        }
-      },
-      "event": [
+      "name": "01 · Login JWT",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.collectionVariables.set(\"token\", pm.response.json().token);"
-            ]
-          }
+          "name": "200 · Login usuario",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{biciUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"usuario\",\n  \"password\": \"{{biciClaveUsuario}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JWT y rol USER\", () => {",
+                  "  const sesion = pm.response.json();",
+                  "  pm.expect(sesion.token.split(\".\")).to.have.lengthOf(3);",
+                  "  pm.expect(sesion.role).to.equal(\"USER\");",
+                  "  pm.variables.set(\"biciJwtUsuario\", sesion.token);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · Login admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{biciUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"{{biciClaveAdmin}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JWT y rol ADMIN\", () => {",
+                  "  const sesion = pm.response.json();",
+                  "  pm.expect(sesion.token.split(\".\")).to.have.lengthOf(3);",
+                  "  pm.expect(sesion.role).to.equal(\"ADMIN\");",
+                  "  pm.variables.set(\"biciJwtAdmin\", sesion.token);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "401 · Clave incorrecta",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{biciUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"usuario\",\n  \"password\": \"incorrecta\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"ApiError\", () => { const e = pm.response.json(); pm.expect(e.status).to.equal(401); pm.expect(e.mensaje).to.be.ok; pm.expect(e.campos).to.be.an(\"object\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "401 · Sin sesión",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{biciUrl}}/api/v1/alquileres"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"ApiError\", () => { const e = pm.response.json(); pm.expect(e.status).to.equal(401); pm.expect(e.mensaje).to.be.ok; pm.expect(e.campos).to.be.an(\"object\"); });"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
     {
-      "name": "Login usuario",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{base}}/api/auth/login",
-        "body": {
-          "mode": "raw",
-          "raw": "{\"username\": \"usuario\", \"password\": \"User123!\"}"
-        }
-      },
-      "event": [
+      "name": "02 · Consultas REST",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.collectionVariables.set(\"token\", pm.response.json().token);"
+          "name": "200 · Listar alquileres",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{biciJwtUsuario}}"
+              }
+            ],
+            "url": "{{biciUrl}}/api/v1/alquileres"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Se incluye el modelo\", () => pm.expect(pm.response.json()[0].modelo).to.be.ok);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · Listar bicicletas",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{biciJwtUsuario}}"
+              }
+            ],
+            "url": "{{biciUrl}}/api/v1/bicicletas"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Tarifa de bicicleta\", () => pm.expect(pm.response.json()[0].tarifaHora).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · Consultar alquiler 1",
+          "request": {
+            "method": "GET",
+            "url": "{{biciUrl}}/api/v1/alquileres/1",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{biciJwtUsuario}}"
+              }
             ]
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Se consultó el ID solicitado', () => pm.expect(pm.response.json().id).to.equal(1));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
     {
-      "name": "Listar",
-      "request": {
-        "method": "GET",
-        "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{token}}"
-          }
-        ],
-        "url": "{{base}}/api/v1/alquileres"
-      }
-    },
-    {
-      "name": "Bicicletas",
-      "request": {
-        "method": "GET",
-        "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{token}}"
-          }
-        ],
-        "url": "{{base}}/api/v1/bicicletas"
-      }
-    },
-    {
-      "name": "Consultar",
-      "request": {
-        "method": "GET",
-        "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{token}}"
-          }
-        ],
-        "url": "{{base}}/api/v1/alquileres/1"
-      }
-    },
-    {
-      "name": "Crear 201",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{token}}"
+      "name": "03 · SOAP",
+      "description": "El código inexistente devuelve HTTP 500 con un SOAP Fault de cliente. El WSDL se consulta sin token.",
+      "item": [
+        {
+          "name": "200 · Contrato WSDL",
+          "request": {
+            "method": "GET",
+            "url": "{{biciUrl}}/soap/alquileres?wsdl",
+            "header": []
           },
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{base}}/api/v1/alquileres",
-        "body": {
-          "mode": "raw",
-          "raw": "{\"codigo\": \"ALQ-0006\", \"usuarioCedula\": \"1700000006\", \"fechaInicio\": \"2026-12-15T10:00:00\", \"horas\": 2, \"estado\": \"ACTIVO\", \"bicicletaId\": 2}"
-        }
-      }
-    },
-    {
-      "name": "Editar",
-      "request": {
-        "method": "PUT",
-        "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{token}}"
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Operación publicada', () => pm.expect(pm.response.text()).to.include('consultarAlquilerPorCodigo'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · Consultar ALQ-0001",
+          "request": {
+            "method": "POST",
+            "url": "{{biciUrl}}/soap/alquileres",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{biciJwtUsuario}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=UTF-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"\""
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:b=\"urn:bicicletas\">\n  <soapenv:Body>\n    <b:consultarAlquilerPorCodigo>\n      <codigo>ALQ-0001</codigo>\n    </b:consultarAlquilerPorCodigo>\n  </soapenv:Body>\n</soapenv:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            }
           },
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{base}}/api/v1/alquileres/1",
-        "body": {
-          "mode": "raw",
-          "raw": "{\"codigo\": \"ALQ-0001\", \"usuarioCedula\": \"1700000006\", \"fechaInicio\": \"2026-12-15T10:00:00\", \"horas\": 2, \"estado\": \"ACTIVO\", \"bicicletaId\": 1}"
-        }
-      }
-    },
-    {
-      "name": "400",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{token}}"
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Código de alquiler y modelo', () => {",
+                  "  const xml = pm.response.text();",
+                  "  pm.expect(xml).to.include('<codigo>ALQ-0001</codigo>');",
+                  "  pm.expect(xml).to.include('<modelo>');",
+                  "  pm.expect(xml).not.to.include('<soap:Fault>');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "500 · SOAP Fault ALQ-9999",
+          "request": {
+            "method": "POST",
+            "url": "{{biciUrl}}/soap/alquileres",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{biciJwtUsuario}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=UTF-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"\""
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:b=\"urn:bicicletas\">\n  <soapenv:Body>\n    <b:consultarAlquilerPorCodigo>\n      <codigo>ALQ-9999</codigo>\n    </b:consultarAlquilerPorCodigo>\n  </soapenv:Body>\n</soapenv:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            }
           },
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{base}}/api/v1/alquileres",
-        "body": {
-          "mode": "raw",
-          "raw": "{\"codigo\": \"ALQ-0006\", \"usuarioCedula\": \"1700000006\", \"fechaInicio\": \"2026-12-15T10:00:00\", \"horas\": 13, \"estado\": \"ACTIVO\", \"bicicletaId\": 2}"
-        }
-      }
-    },
-    {
-      "name": "409",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{token}}"
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 500', () => pm.response.to.have.status(500));",
+                  "pm.test('SOAP Fault de cliente', () => {",
+                  "  const xml = pm.response.text();",
+                  "  pm.expect(xml).to.include('<soap:Fault>');",
+                  "  pm.expect(xml).to.include('soap:Client');",
+                  "  pm.expect(xml).to.include('Código de alquiler no encontrado.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "401 · SOAP sin JWT",
+          "request": {
+            "method": "POST",
+            "url": "{{biciUrl}}/soap/alquileres",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=UTF-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"\""
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:b=\"urn:bicicletas\">\n  <soapenv:Body>\n    <b:consultarAlquilerPorCodigo>\n      <codigo>ALQ-0001</codigo>\n    </b:consultarAlquilerPorCodigo>\n  </soapenv:Body>\n</soapenv:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            }
           },
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{base}}/api/v1/alquileres",
-        "body": {
-          "mode": "raw",
-          "raw": "{\"codigo\": \"ALQ-0099\", \"usuarioCedula\": \"1700000006\", \"fechaInicio\": \"2026-12-15T10:00:00\", \"horas\": 2, \"estado\": \"ACTIVO\", \"bicicletaId\": 1}"
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Falta autenticación', () => pm.expect(pm.response.json().status).to.equal(401));"
+                ]
+              }
+            }
+          ]
         }
-      }
+      ]
     },
     {
-      "name": "404",
-      "request": {
-        "method": "GET",
-        "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{token}}"
-          }
-        ],
-        "url": "{{base}}/api/v1/alquileres/9999"
-      }
+      "name": "04 · Validaciones 400 y 409",
+      "item": [
+        {
+          "name": "400 · Horas fuera del rango",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{biciJwtUsuario}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{biciUrl}}/api/v1/alquileres",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"ALQ-0006\",\n  \"usuarioCedula\": \"0123456789\",\n  \"fechaInicio\": \"2026-12-15T11:15:00\",\n  \"horas\": 13,\n  \"estado\": \"ACTIVO\",\n  \"bicicletaId\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"ApiError\", () => { const e = pm.response.json(); pm.expect(e.status).to.equal(400); pm.expect(e.mensaje).to.be.ok; pm.expect(e.campos).to.be.an(\"object\"); });",
+                  "pm.test(\"Error en horas\", () => pm.expect(pm.response.json().campos.horas).to.be.ok);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "400 · Horas fraccionarias",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{biciJwtUsuario}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{biciUrl}}/api/v1/alquileres",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"ALQ-0006\",\n  \"usuarioCedula\": \"0123456789\",\n  \"fechaInicio\": \"2026-12-15T11:15:00\",\n  \"horas\": 1.5,\n  \"estado\": \"ACTIVO\",\n  \"bicicletaId\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"ApiError\", () => { const e = pm.response.json(); pm.expect(e.status).to.equal(400); pm.expect(e.mensaje).to.be.ok; pm.expect(e.campos).to.be.an(\"object\"); });",
+                  "pm.test(\"Error en horas\", () => pm.expect(pm.response.json().campos.horas).to.be.ok);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "400 · Cédula incompleta",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{biciJwtUsuario}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{biciUrl}}/api/v1/alquileres",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"ALQ-0006\",\n  \"usuarioCedula\": \"1234\",\n  \"fechaInicio\": \"2026-12-15T11:15:00\",\n  \"horas\": 2,\n  \"estado\": \"ACTIVO\",\n  \"bicicletaId\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"ApiError\", () => { const e = pm.response.json(); pm.expect(e.status).to.equal(400); pm.expect(e.mensaje).to.be.ok; pm.expect(e.campos).to.be.an(\"object\"); });",
+                  "pm.test(\"Error en usuarioCedula\", () => pm.expect(pm.response.json().campos.usuarioCedula).to.be.ok);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "400 · Código inválido",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{biciJwtUsuario}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{biciUrl}}/api/v1/alquileres",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"ALQ-4\",\n  \"usuarioCedula\": \"0123456789\",\n  \"fechaInicio\": \"2026-12-15T11:15:00\",\n  \"horas\": 2,\n  \"estado\": \"ACTIVO\",\n  \"bicicletaId\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"ApiError\", () => { const e = pm.response.json(); pm.expect(e.status).to.equal(400); pm.expect(e.mensaje).to.be.ok; pm.expect(e.campos).to.be.an(\"object\"); });",
+                  "pm.test(\"Error en codigo\", () => pm.expect(pm.response.json().campos.codigo).to.be.ok);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "400 · Fecha inválida",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{biciJwtUsuario}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{biciUrl}}/api/v1/alquileres",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"ALQ-0006\",\n  \"usuarioCedula\": \"0123456789\",\n  \"fechaInicio\": \"2026-02-30T08:00\",\n  \"horas\": 2,\n  \"estado\": \"ACTIVO\",\n  \"bicicletaId\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"ApiError\", () => { const e = pm.response.json(); pm.expect(e.status).to.equal(400); pm.expect(e.mensaje).to.be.ok; pm.expect(e.campos).to.be.an(\"object\"); });",
+                  "pm.test(\"Error en fechaInicio\", () => pm.expect(pm.response.json().campos.fechaInicio).to.be.ok);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "400 · Estado inválido",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{biciJwtUsuario}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{biciUrl}}/api/v1/alquileres",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"ALQ-0006\",\n  \"usuarioCedula\": \"0123456789\",\n  \"fechaInicio\": \"2026-12-15T11:15:00\",\n  \"horas\": 2,\n  \"estado\": \"LIBRE\",\n  \"bicicletaId\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"ApiError\", () => { const e = pm.response.json(); pm.expect(e.status).to.equal(400); pm.expect(e.mensaje).to.be.ok; pm.expect(e.campos).to.be.an(\"object\"); });",
+                  "pm.test(\"Error en estado\", () => pm.expect(pm.response.json().campos.estado).to.be.ok);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "400 · Bicicleta inexistente",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{biciJwtUsuario}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{biciUrl}}/api/v1/alquileres",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"ALQ-0006\",\n  \"usuarioCedula\": \"0123456789\",\n  \"fechaInicio\": \"2026-12-15T11:15:00\",\n  \"horas\": 2,\n  \"estado\": \"ACTIVO\",\n  \"bicicletaId\": 9999\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"ApiError\", () => { const e = pm.response.json(); pm.expect(e.status).to.equal(400); pm.expect(e.mensaje).to.be.ok; pm.expect(e.campos).to.be.an(\"object\"); });",
+                  "pm.test(\"Error en bicicletaId\", () => pm.expect(pm.response.json().campos.bicicletaId).to.be.ok);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "409 · Bicicleta ocupada",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{biciJwtUsuario}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{biciUrl}}/api/v1/alquileres",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"ALQ-0006\",\n  \"usuarioCedula\": \"0123456789\",\n  \"fechaInicio\": \"2026-12-15T11:15:00\",\n  \"horas\": 2,\n  \"estado\": \"ACTIVO\",\n  \"bicicletaId\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"ApiError\", () => { const e = pm.response.json(); pm.expect(e.status).to.equal(409); pm.expect(e.mensaje).to.be.ok; pm.expect(e.campos).to.be.an(\"object\"); });",
+                  "pm.test(\"Error en bicicletaId\", () => pm.expect(pm.response.json().campos.bicicletaId).to.be.ok);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "409 · Código duplicado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{biciJwtUsuario}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{biciUrl}}/api/v1/alquileres",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"ALQ-0001\",\n  \"usuarioCedula\": \"0123456789\",\n  \"fechaInicio\": \"2026-12-15T11:15:00\",\n  \"horas\": 2,\n  \"estado\": \"FINALIZADO\",\n  \"bicicletaId\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"ApiError\", () => { const e = pm.response.json(); pm.expect(e.status).to.equal(409); pm.expect(e.mensaje).to.be.ok; pm.expect(e.campos).to.be.an(\"object\"); });",
+                  "pm.test(\"Error en codigo\", () => pm.expect(pm.response.json().campos.codigo).to.be.ok);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
-      "name": "401",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{base}}/api/v1/alquileres"
-      }
-    },
+      "name": "05 · CRUD y permisos",
+      "description": "Ejecutar en orden. Al crear se registra el ID de prueba para las solicitudes posteriores. Solo la última eliminación usa el rol ADMIN.",
+      "item": [
+        {
+          "name": "201 · Crear alquiler de prueba",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{biciJwtUsuario}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{biciUrl}}/api/v1/alquileres",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"ALQ-0006\",\n  \"usuarioCedula\": \"0123456789\",\n  \"fechaInicio\": \"2026-12-15T11:15:00\",\n  \"horas\": 2,\n  \"estado\": \"ACTIVO\",\n  \"bicicletaId\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Inicia aquí el ciclo de prueba. Guarda el ID del nuevo alquiler solo si el servidor devuelve 201. Usa la bicicleta BIC-002 de la semilla."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.unset(\"biciIdPrueba\");",
+                  "if (pm.response.code === 201) pm.collectionVariables.set(\"biciIdPrueba\", pm.response.json().id);",
+                  "pm.test(\"Location del nuevo recurso\", () => pm.expect(pm.response.headers.get(\"Location\")).to.equal(\"/api/v1/alquileres/\" + pm.response.json().id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · Consultar por ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{biciJwtUsuario}}"
+              }
+            ],
+            "url": "{{biciUrl}}/api/v1/alquileres/{{biciIdPrueba}}"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('biciIdPrueba');",
+                  "if (!/^[1-9][0-9]*$/.test(String(id))) {",
+                  "  throw new Error('Primero ejecuta Crear alquiler de prueba y verifica que devuelva 201.');",
+                  "}",
+                  "pm.variables.set('biciIdPrueba', id);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Conserva el cero de la cédula\", () => pm.expect(pm.response.json().usuarioCedula).to.equal(\"0123456789\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · Editar horas del alquiler activo",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{biciJwtUsuario}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{biciUrl}}/api/v1/alquileres/{{biciIdPrueba}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"ALQ-0006\",\n  \"usuarioCedula\": \"0123456789\",\n  \"fechaInicio\": \"2026-12-15T11:15:00\",\n  \"horas\": 12,\n  \"estado\": \"ACTIVO\",\n  \"bicicletaId\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('biciIdPrueba');",
+                  "if (!/^[1-9][0-9]*$/.test(String(id))) {",
+                  "  throw new Error('Primero ejecuta Crear alquiler de prueba y verifica que devuelva 201.');",
+                  "}",
+                  "pm.variables.set('biciIdPrueba', id);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"12 horas\", () => pm.expect(pm.response.json().horas).to.equal(12));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "409 · Cambiar a una bicicleta ya ocupada",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{biciJwtUsuario}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{biciUrl}}/api/v1/alquileres/{{biciIdPrueba}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"ALQ-0006\",\n  \"usuarioCedula\": \"0123456789\",\n  \"fechaInicio\": \"2026-12-15T11:15:00\",\n  \"horas\": 2,\n  \"estado\": \"ACTIVO\",\n  \"bicicletaId\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('biciIdPrueba');",
+                  "if (!/^[1-9][0-9]*$/.test(String(id))) {",
+                  "  throw new Error('Primero ejecuta Crear alquiler de prueba y verifica que devuelva 201.');",
+                  "}",
+                  "pm.variables.set('biciIdPrueba', id);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"ApiError\", () => { const e = pm.response.json(); pm.expect(e.status).to.equal(409); pm.expect(e.mensaje).to.be.ok; pm.expect(e.campos).to.be.an(\"object\"); });",
+                  "pm.test(\"Error en bicicletaId\", () => pm.expect(pm.response.json().campos.bicicletaId).to.be.ok);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 · Finalizar alquiler",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{biciJwtUsuario}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{biciUrl}}/api/v1/alquileres/{{biciIdPrueba}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"ALQ-0006\",\n  \"usuarioCedula\": \"0123456789\",\n  \"fechaInicio\": \"2026-12-15T11:15:00\",\n  \"horas\": 2,\n  \"estado\": \"FINALIZADO\",\n  \"bicicletaId\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('biciIdPrueba');",
+                  "if (!/^[1-9][0-9]*$/.test(String(id))) {",
+                  "  throw new Error('Primero ejecuta Crear alquiler de prueba y verifica que devuelva 201.');",
+                  "}",
+                  "pm.variables.set('biciIdPrueba', id);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Finalizado\", () => pm.expect(pm.response.json().estado).to.equal(\"FINALIZADO\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "403 · El usuario no puede eliminar",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{biciJwtUsuario}}"
+              }
+            ],
+            "url": "{{biciUrl}}/api/v1/alquileres/{{biciIdPrueba}}"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('biciIdPrueba');",
+                  "if (!/^[1-9][0-9]*$/.test(String(id))) {",
+                  "  throw new Error('Primero ejecuta Crear alquiler de prueba y verifica que devuelva 201.');",
+                  "}",
+                  "pm.variables.set('biciIdPrueba', id);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"ApiError\", () => { const e = pm.response.json(); pm.expect(e.status).to.equal(403); pm.expect(e.mensaje).to.be.ok; pm.expect(e.campos).to.be.an(\"object\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "204 · Eliminar el registro de prueba",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{biciJwtAdmin}}"
+              }
+            ],
+            "url": "{{biciUrl}}/api/v1/alquileres/{{biciIdPrueba}}"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('biciIdPrueba');",
+                  "if (!/^[1-9][0-9]*$/.test(String(id))) {",
+                  "  throw new Error('Primero ejecuta Crear alquiler de prueba y verifica que devuelva 201.');",
+                  "}",
+                  "pm.variables.set('biciIdPrueba', id);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "404 · Verificar que ya no existe",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{biciJwtUsuario}}"
+              }
+            ],
+            "url": "{{biciUrl}}/api/v1/alquileres/{{biciIdPrueba}}"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('biciIdPrueba');",
+                  "if (!/^[1-9][0-9]*$/.test(String(id))) {",
+                  "  throw new Error('Primero ejecuta Crear alquiler de prueba y verifica que devuelva 201.');",
+                  "}",
+                  "pm.variables.set('biciIdPrueba', id);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"ApiError\", () => { const e = pm.response.json(); pm.expect(e.status).to.equal(404); pm.expect(e.mensaje).to.be.ok; pm.expect(e.campos).to.be.an(\"object\"); });",
+                  "pm.collectionVariables.unset(\"biciIdPrueba\");"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "event": [
     {
-      "name": "Eliminar 204 admin o 403 usuario",
-      "request": {
-        "method": "DELETE",
-        "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{token}}"
-          }
-        ],
-        "url": "{{base}}/api/v1/alquileres/5"
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// JWT temporal por rol. No se guardan tokens en la colección compartida.",
+          "const url = pm.collectionVariables.get('biciUrl');",
+          "if (!/^http:\\/\\/(127\\.0\\.0\\.1|localhost):[0-9]+$/.test(url)) {",
+          "  throw new Error('Esta colección de demostración solo usa el servidor local.');",
+          "}",
+          "pm.variables.set('biciUrl', url);",
+          "const cabecera = pm.request.headers.get('Authorization') || '';",
+          "if (cabecera.startsWith('Bearer ')) {",
+          "  const admin = cabecera.includes('biciJwtAdmin');",
+          "  const variable = admin ? 'biciJwtAdmin' : 'biciJwtUsuario';",
+          "  if (!pm.variables.get(variable)) {",
+          "    const username = admin ? 'admin' : 'usuario';",
+          "    const password = pm.collectionVariables.get(admin ? 'biciClaveAdmin' : 'biciClaveUsuario');",
+          "    pm.sendRequest({",
+          "      method: 'POST',",
+          "      url: url + '/api/auth/login',",
+          "      header: { 'Content-Type': 'application/json' },",
+          "      body: { mode: 'raw', raw: JSON.stringify({ username, password }) }",
+          "    }, (err, res) => {",
+          "      if (err || res.code !== 200 || !res.json().token) {",
+          "        throw new Error('No se obtuvo el JWT de ' + username + '. Revisa el servidor y las claves locales.');",
+          "      }",
+          "      pm.variables.set(variable, res.json().token);",
+          "    });",
+          "  }",
+          "}"
+        ]
       }
     }
   ]

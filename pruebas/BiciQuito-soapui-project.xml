@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<con:soapui-project xmlns:con="http://eviware.com/soapui/config"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    name="BiciQuito" soapui-version="5.8.0" runType="SEQUENTIAL">
+  <con:settings/>
+  <con:interface xsi:type="con:WsdlInterface" name="AlquilerSoapSoapBinding"
+      type="wsdl" bindingName="{urn:bicicletas}AlquilerSoapSoapBinding" soapVersion="1_1"
+      definition="http://127.0.0.1:8080/soap/alquileres?wsdl">
+    <con:settings/>
+    <con:endpoints><con:endpoint>http://127.0.0.1:8080/soap/alquileres</con:endpoint></con:endpoints>
+    <con:operation name="consultarAlquilerPorCodigo" bindingOperationName="consultarAlquilerPorCodigo"
+        action="" isOneWay="false" inputName="consultarAlquilerPorCodigo"
+        outputName="consultarAlquilerPorCodigoResponse" receivesAttachments="false" sendsAttachments="false">
+      <con:settings/>
+    </con:operation>
+  </con:interface>
+  <con:testSuite name="Alquileres">
+    <con:settings/>
+    <con:testCase name="Consulta por código con JWT" failOnError="true" failTestCaseOnErrors="true">
+      <con:settings/>
+      <con:testStep type="groovy" name="Obtener JWT">
+        <con:settings/>
+        <con:config>
+          <script><![CDATA[
+def conexion = new URL('http://127.0.0.1:8080/api/auth/login').openConnection()
+conexion.setRequestMethod('POST')
+conexion.setRequestProperty('Content-Type', 'application/json')
+conexion.doOutput = true
+def datos = [username: 'usuario', password: context.expand('${#Project#claveUsuario}')]
+conexion.outputStream.withWriter('UTF-8') { it.write(groovy.json.JsonOutput.toJson(datos)) }
+assert conexion.responseCode == 200
+context.setProperty('jwt', new groovy.json.JsonSlurper().parse(conexion.inputStream).token)
+          ]]></script>
+        </con:config>
+      </con:testStep>
+      <con:testStep type="request" name="Alquiler registrado">
+        <con:settings/>
+        <con:config xsi:type="con:RequestStep">
+          <con:interface>AlquilerSoapSoapBinding</con:interface>
+          <con:operation>consultarAlquilerPorCodigo</con:operation>
+          <con:request name="ALQ-0001">
+            <con:settings>
+              <con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers"><![CDATA[<xml-fragment xmlns:con="http://eviware.com/soapui/config"><con:entry key="Authorization" value="Bearer ${jwt}"/></xml-fragment>]]></con:setting>
+            </con:settings>
+            <con:encoding>UTF-8</con:encoding>
+            <con:endpoint>http://127.0.0.1:8080/soap/alquileres</con:endpoint>
+            <con:request><![CDATA[<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:b="urn:bicicletas">
+  <soapenv:Body>
+    <b:consultarAlquilerPorCodigo>
+      <codigo>ALQ-0001</codigo>
+    </b:consultarAlquilerPorCodigo>
+  </soapenv:Body>
+</soapenv:Envelope>]]></con:request>
+            <con:assertion type="SOAP Response"/>
+            <con:assertion type="SOAP Fault Assertion"/>
+            <con:assertion type="Simple Contains">
+              <con:configuration><token>&lt;codigo&gt;ALQ-0001&lt;/codigo&gt;</token><ignoreCase>false</ignoreCase></con:configuration>
+            </con:assertion>
+            <con:credentials><con:authType>No Authorization</con:authType></con:credentials>
+          </con:request>
+        </con:config>
+      </con:testStep>
+      <con:testStep type="request" name="Código inexistente">
+        <con:settings/>
+        <con:config xsi:type="con:RequestStep">
+          <con:interface>AlquilerSoapSoapBinding</con:interface>
+          <con:operation>consultarAlquilerPorCodigo</con:operation>
+          <con:request name="ALQ-9999">
+            <con:settings>
+              <con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers"><![CDATA[<xml-fragment xmlns:con="http://eviware.com/soapui/config"><con:entry key="Authorization" value="Bearer ${jwt}"/></xml-fragment>]]></con:setting>
+            </con:settings>
+            <con:encoding>UTF-8</con:encoding>
+            <con:endpoint>http://127.0.0.1:8080/soap/alquileres</con:endpoint>
+            <con:request><![CDATA[<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:b="urn:bicicletas">
+  <soapenv:Body>
+    <b:consultarAlquilerPorCodigo>
+      <codigo>ALQ-9999</codigo>
+    </b:consultarAlquilerPorCodigo>
+  </soapenv:Body>
+</soapenv:Envelope>]]></con:request>
+            <con:assertion type="SOAP Response"/>
+            <con:assertion type="Not SOAP Fault Assertion"/>
+            <con:assertion type="Simple Contains">
+              <con:configuration><token>Código de alquiler no encontrado.</token><ignoreCase>false</ignoreCase></con:configuration>
+            </con:assertion>
+            <con:credentials><con:authType>No Authorization</con:authType></con:credentials>
+          </con:request>
+        </con:config>
+      </con:testStep>
+      <con:properties/>
+    </con:testCase>
+    <con:properties/>
+  </con:testSuite>
+  <con:properties>
+    <con:property><con:name>claveUsuario</con:name><con:value>User123!</con:value></con:property>
+  </con:properties>
+</con:soapui-project>
