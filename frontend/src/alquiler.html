@@ -1,1 +1,128 @@
-<header><strong>BiciQuito</strong><span>Gestión municipal de alquileres</span><button *ngIf="token" (click)="logout()">Salir · {{role}}</button></header><main><p class="error" *ngIf="error">{{error}}</p><section *ngIf="!token"><h1>Iniciar sesión</h1><form [formGroup]="loginForm" (ngSubmit)="login()"><label>Usuario<input formControlName="username"></label><label>Contraseña<input type="password" formControlName="password"></label><button [disabled]="loginForm.invalid">Ingresar</button></form></section><ng-container *ngIf="token"><h1>Alquiler de bicicletas</h1><section><h2>{{editing===null?'Nuevo alquiler':'Editar alquiler'}}</h2><form [formGroup]="form" (ngSubmit)="save()"><div class="fields"><label *ngFor="let f of fields">{{f.label}}<input [type]="f.type" [formControlName]="f.key"><small *ngIf="form.get(f.key)?.invalid">Completa este campo con el formato indicado.</small></label><label>Estado<select formControlName="estado"><option>ACTIVO</option><option>FINALIZADO</option></select></label><label>Bicicleta<select formControlName="bicicletaId"><option [ngValue]="0">Selecciona</option><option *ngFor="let b of bikes" [ngValue]="b.id">{{b.codigo}} · {{b.modelo}} · ${{b.tarifaHora}}/h</option></select><small *ngIf="form.controls.bicicletaId.invalid">Selecciona una bicicleta.</small></label></div><button [disabled]="form.invalid">Guardar</button> <button type="button" (click)="reset()">Cancelar</button></form></section><section><h2>Alquileres registrados ({{rows.length}})</h2><div class="scroll"><table><thead><tr><th>Código</th><th>Cédula</th><th>Bicicleta</th><th>Inicio</th><th>Horas</th><th>Estado</th><th>Acciones</th></tr></thead><tbody><tr *ngFor="let a of rows"><td>{{a.codigo}}</td><td>{{a.usuarioCedula}}</td><td>{{a.modelo}}</td><td>{{a.fechaInicio | date:'dd/MM/yyyy HH:mm'}}</td><td>{{a.horas}}</td><td>{{a.estado}}</td><td><button (click)="edit(a.id)">Editar</button> <button *ngIf="role==='ADMIN'" (click)="remove(a.id)">Eliminar</button></td></tr></tbody></table></div></section></ng-container></main>
+<app-cabecera />
+<main class="wrap dashboard">
+  <div class="heading">
+    <div><h1>Panel de administración</h1><p>Gestiona todos los alquileres de bicicletas.</p></div>
+    <div class="acciones-admin">
+      <button class="secondary" [disabled]="cargando || ocupado" aria-label="Actualizar alquileres" title="Actualizar alquileres" (click)="cargar()">
+        <i-lucide name="refresh-cw" size="17" />
+      </button>
+      <button class="primary" [disabled]="cargando || ocupado || !bicicletas.length" (click)="nuevo()">
+        <i-lucide name="plus" size="20" />Nuevo alquiler
+      </button>
+    </div>
+  </div>
+  <section class="overview" aria-label="Resumen">
+    <div><span class="tile"><i-lucide name="clipboard-list" /></span>
+      <div>Alquileres registrados<strong>{{ alquileres.length }}</strong></div></div>
+    <div><span class="tile"><i-lucide name="bike" /></span>
+      <div>Alquileres activos<strong>{{ activos }}</strong></div></div>
+    <div><span class="tile"><i-lucide name="check-circle-2" /></span>
+      <div>Bicicletas disponibles<strong>{{ bicicletas.length - activos }} de {{ bicicletas.length }}</strong></div></div>
+  </section>
+  @if (error) {
+    <div class="alert" role="alert">{{ error }}<button class="secondary" (click)="cargar()">Reintentar</button></div>
+  } @else if (aviso) {
+    <div class="alert ok" role="status"><i-lucide name="check-circle-2" size="18" />{{ aviso }}
+      <button class="icon-btn" aria-label="Cerrar aviso" (click)="aviso = ''"><i-lucide name="x" size="17" /></button>
+    </div>
+  }
+  <section class="listado" aria-label="Registro de alquileres">
+    <div class="tools">
+      <div class="input-icon">
+        <i-lucide name="search" size="18" />
+        <input type="search" aria-label="Buscar alquiler" placeholder="Buscar por código, cédula o bicicleta"
+               [value]="busqueda" (input)="busqueda = $any($event.target).value">
+      </div>
+      <div class="filters" role="group" aria-label="Filtrar por estado">
+        @for (opcion of filtros; track opcion.valor) {
+          <button (click)="filtro = opcion.valor" [attr.aria-pressed]="filtro === opcion.valor">{{ opcion.nombre }}</button>
+        }
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr><th>Código</th><th>Bicicleta</th><th>Cédula</th><th>Inicio</th><th>Horas</th><th>Estado</th><th>Acciones</th></tr>
+      </thead>
+      <tbody>
+        @for (a of visibles; track a.id) {
+          <tr>
+            <td class="codigo">{{ a.codigo }}</td>
+            <td class="modelo">{{ a.modelo }}<small>{{ codigos.get(a.bicicletaId) }}</small></td>
+            <td data-titulo="Cédula">{{ a.usuarioCedula }}</td>
+            <td data-titulo="Inicio">{{ a.fechaInicio | date:'dd/MM/yyyy' }} <span class="hora">{{ a.fechaInicio | date:'HH:mm' }}</span></td>
+            <td data-titulo="Horas">{{ a.horas }} h</td>
+            <td class="estado"><span class="badge" [class.activo]="a.estado === 'ACTIVO'">{{ a.estado === 'ACTIVO' ? 'Activo' : 'Finalizado' }}</span></td>
+            <td class="acciones">
+              <button class="icon-btn" title="Editar" [attr.aria-label]="'Editar ' + a.codigo" (click)="editar(a.id)" [disabled]="ocupado">
+                <i-lucide name="pencil" size="17" />
+              </button>
+              <button class="icon-btn danger" title="Eliminar" [attr.aria-label]="'Eliminar ' + a.codigo" (click)="pedirEliminacion(a)" [disabled]="ocupado">
+                <i-lucide name="trash-2" size="17" />
+              </button>
+            </td>
+          </tr>
+        } @empty {
+          <tr><td class="empty" colspan="7">{{ cargando ? 'Cargando alquileres…' : 'No se encontraron alquileres.' }}</td></tr>
+        }
+      </tbody>
+    </table>
+  </section>
+</main>
+
+<dialog #editor aria-labelledby="titulo" (cancel)="ocupado && $event.preventDefault()">
+  <div class="dialog-heading">
+    <h2 id="titulo">{{ editando ? 'Editar alquiler' : 'Nuevo alquiler' }}</h2>
+    <button class="icon-btn" aria-label="Cerrar" [disabled]="ocupado" (click)="editor.close()"><i-lucide name="x" size="20" /></button>
+  </div>
+  <form [formGroup]="form" (ngSubmit)="guardar()">
+    <div class="fields">
+      <label>Código de alquiler
+        <input formControlName="codigo" placeholder="ALQ-0006" autofocus autocomplete="off">
+        @if (mensaje('codigo', 'Usa el formato ALQ-0001.'); as msg) { <small class="error">{{ msg }}</small> }
+      </label>
+      <label>Cédula del usuario
+        <input formControlName="usuarioCedula" placeholder="10 dígitos" inputmode="numeric" autocomplete="off">
+        @if (mensaje('usuarioCedula', 'Ingresa exactamente 10 dígitos.'); as msg) { <small class="error">{{ msg }}</small> }
+      </label>
+      <label class="full">Bicicleta
+        <select formControlName="bicicletaId">
+          <option [ngValue]="0" disabled>Selecciona una bicicleta</option>
+          @for (b of bicicletas; track b.id) {
+            <option [ngValue]="b.id">{{ b.codigo }} · {{ b.modelo }} · ${{ b.tarifaHora | number:'1.2-2' }}/h</option>
+          }
+        </select>
+        @if (mensaje('bicicletaId', 'Selecciona una bicicleta.'); as msg) { <small class="error">{{ msg }}</small> }
+      </label>
+      <label class="full">Fecha y hora de inicio
+        <input type="datetime-local" formControlName="fechaInicio" step="any">
+        @if (mensaje('fechaInicio', 'Selecciona la fecha y la hora.'); as msg) { <small class="error">{{ msg }}</small> }
+      </label>
+      <label>Horas (1 a 12)
+        <input type="number" formControlName="horas" min="1" max="12" step="1">
+        @if (mensaje('horas', 'Ingresa entre 1 y 12 horas enteras.'); as msg) { <small class="error">{{ msg }}</small> }
+      </label>
+      <label>Estado
+        <select formControlName="estado" (change)="form.controls.bicicletaId.updateValueAndValidity()">
+          <option value="ACTIVO">Activo</option>
+          <option value="FINALIZADO">Finalizado</option>
+        </select>
+        @if (mensaje('estado', 'Selecciona un estado.'); as msg) { <small class="error">{{ msg }}</small> }
+      </label>
+    </div>
+    @if (errorDialogo) { <div class="alert" role="alert">{{ errorDialogo }}</div> }
+    <div class="dialog-actions">
+      <button type="button" class="secondary" [disabled]="ocupado" (click)="editor.close()">Cancelar</button>
+      <button class="primary" [disabled]="form.invalid || ocupado">{{ ocupado ? 'Guardando…' : 'Guardar' }}</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog #confirmar class="confirmar" aria-labelledby="eliminar" (cancel)="ocupado && $event.preventDefault()">
+  <h2 id="eliminar">Eliminar alquiler</h2>
+  <p>Se eliminará el alquiler <strong>{{ porEliminar?.codigo }}</strong> de la bicicleta {{ porEliminar?.modelo }}. Esta acción es permanente.</p>
+  @if (errorDialogo) { <div class="alert" role="alert">{{ errorDialogo }}</div> }
+  <div class="dialog-actions">
+    <button class="secondary" [disabled]="ocupado" (click)="confirmar.close()">Cancelar</button>
+    <button class="primary delete" [disabled]="ocupado" (click)="eliminar()">Eliminar</button>
+  </div>
+</dialog>

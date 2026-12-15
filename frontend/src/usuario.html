@@ -1,0 +1,138 @@
+<app-cabecera />
+<main class="wrap dashboard">
+  <nav aria-label="Panel de usuario" class="opciones">
+    <button (click)="cambiarVista(false)" [attr.aria-pressed]="!historial" [disabled]="cargando">
+      <i-lucide name="bike" size="19" />Bicicletas
+    </button>
+    <button (click)="cambiarVista(true)" [attr.aria-pressed]="historial" [disabled]="cargando">
+      <i-lucide name="history" size="18" />Mis alquileres
+      @if (activas) { <span class="num">{{ activas }}</span> }
+    </button>
+  </nav>
+  <div class="heading">
+    <div>
+      <h1>{{ historial ? 'Mis alquileres' : 'Alquila una bicicleta' }}</h1>
+      @if (!historial) {
+        <p>Elige una bicicleta y úsala de 1 a 12 horas.</p>
+      } @else {
+        <p>Consulta tu historial y registra la devolución de tu bicicleta.</p>
+      }
+    </div>
+    <button class="secondary recargar" (click)="cargar()" [disabled]="cargando" aria-label="Actualizar datos">
+      <i-lucide name="refresh-cw" size="16" /><span>Actualizar</span>
+    </button>
+  </div>
+
+  @if (error) {
+    <div class="alert" role="alert">{{ error }}<button class="secondary" (click)="cargar()">Reintentar</button></div>
+  } @else if (aviso) {
+    <div class="alert ok" role="status"><i-lucide name="check-circle-2" size="18" />{{ aviso }}
+      <button class="icon-btn" aria-label="Cerrar aviso" (click)="aviso = ''"><i-lucide name="x" size="17" /></button>
+    </div>
+  }
+
+  @if (!historial) {
+    <div class="filters" role="group" aria-label="Disponibilidad">
+      <button [attr.aria-pressed]="soloLibres" (click)="soloLibres = true">Disponibles ({{ disponibles.length }})</button>
+      <button [attr.aria-pressed]="!soloLibres" (click)="soloLibres = false">Todas ({{ bicicletas.length }})</button>
+    </div>
+    <section class="catalogo" aria-label="Catálogo de bicicletas">
+      @for (b of soloLibres ? disponibles : bicicletas; track b.id) {
+        <article class="bici" [class.ocupada]="!b.disponible">
+          <div class="ilustracion">
+            <span class="badge" [class.activo]="b.disponible">{{ b.disponible ? 'Disponible' : 'En uso' }}</span>
+            <app-bicicleta [modelo]="b.modelo" />
+          </div>
+          <div class="detalle">
+            <div class="nombre"><h2>{{ b.modelo }}</h2><span>{{ b.codigo }}</span></div>
+            <div class="precio">
+              <div><strong>${{ b.tarifaHora | number:'1.2-2' }}</strong> / hora</div>
+              <button class="primary" (click)="elegir(b)" [disabled]="!b.disponible || cargando || !!error"
+                      [attr.aria-label]="(b.disponible ? 'Alquilar ' : 'En uso ') + b.codigo">
+                {{ b.disponible ? 'Alquilar' : 'En uso' }}
+                @if (b.disponible) { <i-lucide name="arrow-right" size="16" /> }
+              </button>
+            </div>
+          </div>
+        </article>
+      } @empty {
+        @if (!error) {
+          <p class="vacio">{{ cargando ? 'Consultando disponibilidad…' : 'No hay bicicletas disponibles en este momento.' }}</p>
+        }
+      }
+    </section>
+  } @else {
+    <section class="historial" aria-label="Historial de mi cuenta">
+      @for (a of alquileres; track a.id) {
+        <article class="viaje">
+          <div class="nombre">
+            <h2>{{ a.modelo }}</h2>
+            <span class="badge" [class.activo]="a.estado === 'ACTIVO'">{{ a.estado === 'ACTIVO' ? 'Activo' : 'Finalizado' }}</span>
+          </div>
+          <div class="datos">
+            <strong>{{ a.codigo }}</strong>
+            <span>{{ a.fechaInicio | date:'dd/MM/yyyy · HH:mm' }}</span>
+            <span>{{ a.horas }} {{ a.horas === 1 ? 'hora' : 'horas' }}</span>
+          </div>
+          @if (a.estado === 'ACTIVO') {
+            <button class="secondary" [disabled]="cargando || !!error" (click)="confirmarDevolucion(a)">Devolver bicicleta</button>
+          }
+        </article>
+      } @empty {
+        @if (!error) {
+          <p class="vacio">{{ cargando ? 'Consultando tu historial…' : 'Todavía no tienes alquileres.' }}</p>
+        }
+      }
+    </section>
+  }
+</main>
+
+<dialog #reserva aria-labelledby="tituloReserva" (cancel)="guardando && $event.preventDefault()">
+  <div class="dialog-heading">
+    <h2 id="tituloReserva">Confirmar alquiler</h2>
+    <button class="icon-btn" [disabled]="guardando" aria-label="Cerrar" (click)="reserva.close()"><i-lucide name="x" size="19" /></button>
+  </div>
+  @if (seleccion; as b) {
+    <p>{{ b.modelo }} · {{ b.codigo }} · ${{ b.tarifaHora | number:'1.2-2' }} por hora</p>
+    <form [formGroup]="form" (ngSubmit)="alquilar()">
+      <div class="fields">
+        <label>Tu cédula
+          <input formControlName="usuarioCedula" placeholder="10 dígitos" inputmode="numeric" autocomplete="off" autofocus>
+          @if (form.controls.usuarioCedula.invalid && (form.controls.usuarioCedula.dirty || form.controls.usuarioCedula.touched)) {
+            <small class="error">Ingresa exactamente 10 dígitos.</small>
+          }
+        </label>
+        <label>Horas (1 a 12)
+          <input type="number" min="1" max="12" step="1" formControlName="horas">
+          @if (form.controls.horas.invalid) { <small class="error">Ingresa de 1 a 12 horas enteras.</small> }
+        </label>
+      </div>
+      <div class="total" aria-live="polite">Total del alquiler
+        @if (form.controls.horas.valid) {
+          <strong>${{ b.tarifaHora * form.controls.horas.value | number:'1.2-2' }}</strong>
+        } @else { <strong>—</strong> }
+      </div>
+      <p class="nota">El alquiler comienza al confirmar. Al regresar, registra la devolución en Mis alquileres.</p>
+      @if (errorDialogo) { <div class="alert" role="alert">{{ errorDialogo }}</div> }
+      <div class="dialog-actions">
+        <button type="button" class="secondary" [disabled]="guardando" (click)="reserva.close()">Cancelar</button>
+        <button class="primary" [disabled]="form.invalid || guardando">{{ guardando ? 'Confirmando…' : 'Confirmar alquiler' }}</button>
+      </div>
+    </form>
+  } @else if (errorDialogo) {
+    <div class="alert" role="alert">{{ errorDialogo }}</div>
+    <div class="dialog-actions"><button class="primary" (click)="reserva.close()">Ver bicicletas</button></div>
+  }
+</dialog>
+
+<dialog #devolucion class="confirmar" aria-labelledby="tituloDevolver" (cancel)="guardando && $event.preventDefault()">
+  <h2 id="tituloDevolver">Devolver bicicleta</h2>
+  @if (pendiente; as a) {
+    <p>¿Ya devolviste la bicicleta {{ a.modelo }}? Al confirmar, el alquiler {{ a.codigo }} se marcará como finalizado.</p>
+  }
+  @if (errorDialogo) { <div class="alert" role="alert">{{ errorDialogo }}</div> }
+  <div class="dialog-actions">
+    <button class="secondary" [disabled]="guardando" (click)="devolucion.close()">{{ pendiente ? 'Cancelar' : 'Cerrar' }}</button>
+    @if (pendiente) { <button class="primary" [disabled]="guardando" (click)="devolver()">Confirmar devolución</button> }
+  </div>
+</dialog>

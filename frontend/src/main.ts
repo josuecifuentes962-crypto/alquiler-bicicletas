@@ -1,25 +1,51 @@
-import {Component, inject} from '@angular/core';
-import {bootstrapApplication} from '@angular/platform-browser';
-import {provideHttpClient,HttpClient} from '@angular/common/http';
-import {ReactiveFormsModule,FormBuilder,Validators} from '@angular/forms';
-import {RouterOutlet,provideRouter} from '@angular/router';
-import {CommonModule} from '@angular/common';
-@Component({standalone:true,imports:[CommonModule,ReactiveFormsModule],templateUrl:'./alquiler.html'})
-class AlquilerComponent {
- private http=inject(HttpClient); private fb=inject(FormBuilder);
- token=sessionStorage.getItem('token')||''; role=sessionStorage.getItem('role')||''; error=''; rows:any[]=[]; bikes:any[]=[]; editing:number|null=null;
- loginForm=this.fb.nonNullable.group({username:['',Validators.required],password:['',Validators.required]});
- form=this.fb.nonNullable.group({codigo:['',[Validators.required,Validators.pattern('ALQ-[0-9]{4}')]],usuarioCedula:['',[Validators.required,Validators.pattern('[0-9]{10}')]],fechaInicio:['',Validators.required],horas:[1,[Validators.required,Validators.min(1),Validators.max(12),Validators.pattern('[0-9]+')]],estado:['ACTIVO',Validators.required],bicicletaId:[0,[Validators.required,Validators.min(1)]]});
- fields=[{key:'codigo',label:'Código',type:'text'},{key:'usuarioCedula',label:'Cédula',type:'text'},{key:'fechaInicio',label:'Fecha de inicio',type:'datetime-local'},{key:'horas',label:'Horas (1 a 12)',type:'number'}];
- constructor(){if(this.token)this.load();} get headers(){return {Authorization:'Bearer '+this.token};}
- fail(e:any){this.error=e.error?.mensaje||'Error HTTP '+e.status; if(e.error?.campos)this.error+=': '+Object.values(e.error.campos).join(', ');if(e.status===401)this.logout();}
- login(){this.error='';this.http.post<any>('/api/auth/login',this.loginForm.getRawValue()).subscribe({next:r=>{this.token=r.token;this.role=r.role;sessionStorage.setItem('token',r.token);sessionStorage.setItem('role',r.role);this.load();},error:e=>this.fail(e)});}
- logout(){this.token='';this.role='';sessionStorage.clear();this.rows=[];this.bikes=[];this.reset();}
- load(){this.http.get<any[]>('/api/v1/alquileres',{headers:this.headers}).subscribe({next:r=>this.rows=r,error:e=>this.fail(e)});this.http.get<any[]>('/api/v1/bicicletas',{headers:this.headers}).subscribe({next:r=>this.bikes=r,error:e=>this.fail(e)});}
- edit(id:number){this.error='';this.http.get<any>('/api/v1/alquileres/'+id,{headers:this.headers}).subscribe({next:r=>{this.editing=id;this.form.patchValue({...r,fechaInicio:r.fechaInicio.slice(0,16)});},error:e=>this.fail(e)});}
- reset(){this.editing=null;this.form.reset({codigo:'',usuarioCedula:'',fechaInicio:'',horas:1,estado:'ACTIVO',bicicletaId:0});}
- save(){if(this.form.invalid)return;this.error='';let body=this.form.getRawValue();let req=this.editing===null?this.http.post('/api/v1/alquileres',body,{headers:this.headers}):this.http.put('/api/v1/alquileres/'+this.editing,body,{headers:this.headers});req.subscribe({next:()=>{this.reset();this.load();},error:e=>this.fail(e)});}
- remove(id:number){if(!confirm('¿Eliminar alquiler?'))return;this.http.delete('/api/v1/alquileres/'+id,{headers:this.headers}).subscribe({next:()=>{this.reset();this.load();},error:e=>this.fail(e)});}
+import { Component, inject, importProvidersFrom } from '@angular/core';
+import { bootstrapApplication } from '@angular/platform-browser';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { CanActivateFn, provideRouter, Router, RouterOutlet } from '@angular/router';
+import { ArrowRight, Bike, CheckCircle2, CircleAlert, ClipboardList, Eye, EyeOff,
+  LockKeyhole, LogOut, LucideAngularModule, Pencil, Plus, Search, Trash2, UserRound, X } from 'lucide-angular';
+import { History, RefreshCw, ShieldCheck } from 'lucide-angular';
+import { Sesion, Rol, enviarToken } from './sesion';
+import { UsuarioComponent } from './usuario';
+import { LoginComponent } from './login';
+import { AlquilerComponent } from './alquiler';
+
+@Component({
+  selector: 'app-root',
+  imports: [RouterOutlet],
+  template: '<router-outlet />'
+})
+class App {}
+
+const soloInvitados: CanActivateFn = () => {
+  const sesion = inject(Sesion);
+  return !sesion.actual || inject(Router).parseUrl(sesion.inicio);
+};
+
+function soloRol(rol: Rol): CanActivateFn {
+  return () => {
+    const sesion = inject(Sesion);
+    const router = inject(Router);
+    if (!sesion.actual) return router.parseUrl(rol === 'ADMIN' ? '/login/admin' : '/login/usuario');
+    return sesion.actual.role === rol || router.parseUrl(sesion.inicio);
+  };
 }
-@Component({selector:'app-root',standalone:true,imports:[RouterOutlet],template:'<router-outlet />'}) class App {}
-bootstrapApplication(App,{providers:[provideHttpClient(),provideRouter([{path:'alquileres',component:AlquilerComponent},{path:'',redirectTo:'alquileres',pathMatch:'full'}])]});
+
+bootstrapApplication(App, {
+  providers: [
+    importProvidersFrom(LucideAngularModule.pick({
+      ArrowRight, Bike, CheckCircle2, CircleAlert, ClipboardList, Eye, EyeOff,
+      LockKeyhole, LogOut, Pencil, Plus, Search, Trash2, UserRound, X, History, RefreshCw, ShieldCheck
+    })),
+    provideHttpClient(withInterceptors([enviarToken])),
+    provideRouter([
+      { path: 'login', component: LoginComponent, canActivate: [soloInvitados] },
+      { path: 'login/usuario', component: LoginComponent, data: { perfil: 'USER' }, canActivate: [soloInvitados] },
+      { path: 'login/admin', component: LoginComponent, data: { perfil: 'ADMIN' }, canActivate: [soloInvitados] },
+      { path: 'usuario', component: UsuarioComponent, canActivate: [soloRol('USER')] },
+      { path: 'admin', component: AlquilerComponent, canActivate: [soloRol('ADMIN')] },
+      { path: 'alquileres', redirectTo: () => inject(Sesion).inicio, pathMatch: 'full' },
+      { path: '**', redirectTo: 'login' }
+    ])
+  ]
+});

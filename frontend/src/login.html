@@ -1,0 +1,47 @@
+<main class="login-page">
+  <section class="login-box">
+    <div class="cover">
+      <div class="brand"><span class="logo"><i-lucide name="bike" size="30" /></span>BiciQuito</div>
+      <p>Sistema municipal de alquiler de bicicletas</p>
+    </div>
+    <form class="login" [formGroup]="form" (ngSubmit)="ingresar()">
+      <h1>Iniciar sesión</h1>
+      <nav class="perfiles" aria-label="Tipo de acceso">
+        <a routerLink="/login/usuario" [attr.aria-current]="!admin ? 'page' : null">
+          <i-lucide name="user-round" size="17" />Usuario
+        </a>
+        <a routerLink="/login/admin" [attr.aria-current]="admin ? 'page' : null">
+          <i-lucide name="shield-check" size="17" />Administrador
+        </a>
+      </nav>
+      <p>{{ admin ? 'Gestiona los alquileres de toda la flota.' : 'Alquila una bicicleta y consulta tus viajes.' }}</p>
+      <label for="username">Usuario</label>
+      <div class="input-icon">
+        <i-lucide name="user-round" size="19" />
+        <input id="username" formControlName="username" autocomplete="username" [placeholder]="admin ? 'admin' : 'usuario'" maxlength="100">
+      </div>
+      @if (form.controls.username.touched && form.controls.username.invalid) {
+        <small class="error">Ingresa tu usuario.</small>
+      }
+      <label for="password">Contraseña</label>
+      <div class="input-icon">
+        <i-lucide name="lock-keyhole" size="19" />
+        <input id="password" [type]="mostrar ? 'text' : 'password'" formControlName="password"
+               autocomplete="current-password" placeholder="Tu contraseña" maxlength="72">
+        <button type="button" class="icon-btn" [attr.aria-label]="mostrar ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                (click)="mostrar = !mostrar">
+          <i-lucide [name]="mostrar ? 'eye-off' : 'eye'" size="19" />
+        </button>
+      </div>
+      @if (form.controls.password.touched && form.controls.password.invalid) {
+        <small class="error">Ingresa tu contraseña.</small>
+      }
+      @if (error || sesion.aviso) {
+        <div class="alert" role="alert"><i-lucide name="circle-alert" size="18" />{{ error || sesion.aviso }}</div>
+      }
+      <button class="primary" [disabled]="form.invalid || enviando">
+        {{ enviando ? 'Ingresando…' : 'Ingresar' }} <i-lucide name="arrow-right" size="19" />
+      </button>
+    </form>
+  </section>
+</main>
