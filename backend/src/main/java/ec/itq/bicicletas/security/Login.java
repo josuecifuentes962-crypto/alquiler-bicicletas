@@ -1,3 +1,48 @@
 package ec.itq.bicicletas.security;
-import org.springframework.web.bind.annotation.*; import org.springframework.security.core.userdetails.*; import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder; import org.springframework.security.oauth2.jwt.*; import org.springframework.security.oauth2.jose.jws.MacAlgorithm; import org.springframework.web.server.ResponseStatusException; import org.springframework.http.HttpStatus; import java.time.Instant; import java.util.Map;
-@RestController public class Login {private final UserDetailsService users;private final BCryptPasswordEncoder encoder;private final JwtEncoder jwt;public Login(UserDetailsService u,BCryptPasswordEncoder e,JwtEncoder j){users=u;encoder=e;jwt=j;} public record Credenciales(String username,String password){} @PostMapping("/api/auth/login") public Map<String,String> login(@RequestBody Credenciales c){UserDetails u;try{u=users.loadUserByUsername(c.username());}catch(UsernameNotFoundException ex){throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Credenciales incorrectas");}if(c.password()==null||!encoder.matches(c.password(),u.getPassword()))throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Credenciales incorrectas");String role=u.getAuthorities().iterator().next().getAuthority().replace("ROLE_","");var now=Instant.now();var claims=JwtClaimsSet.builder().subject(u.getUsername()).issuedAt(now).expiresAt(now.plusSeconds(3600)).claim("scope",role).build();return Map.of("token",jwt.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(),claims)).getTokenValue(),"role",role);}}
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.*;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+
+@RestController
+public class Login {
+    public record Credenciales(
+            @NotBlank(message = "Ingresa tu usuario.") @Size(max = 100) String username,
+            @NotBlank(message = "Ingresa tu contraseña.") @Size(max = 72) String password) {}
+
+    public record Sesion(String token, String username, String role, Instant expiresAt) {}
+
+    private final AuthenticationManager authenticationManager;
+    private final JwtEncoder jwt;
+
+    public Login(AuthenticationManager authenticationManager, JwtEncoder jwt) {
+        this.authenticationManager = authenticationManager;
+        this.jwt = jwt;
+    }
+
+    @PostMapping("/api/auth/login")
+    public Sesion login(@Valid @RequestBody Credenciales credenciales) {
+        var auth = authenticationManager.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(
+                credenciales.username().trim(), credenciales.password()));
+        String rol = auth.getAuthorities().iterator().next().getAuthority().replace("ROLE_", "");
+        Instant ahora = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        Instant fin = ahora.plus(1, ChronoUnit.HOURS);
+        var claims = JwtClaimsSet.builder()
+                .subject(auth.getName())
+                .issuedAt(ahora)
+                .expiresAt(fin)
+                .claim("scope", rol)
+                .build();
+        var cabecera = JwsHeader.with(MacAlgorithm.HS256).build();
+        var token = jwt.encode(JwtEncoderParameters.from(cabecera, claims));
+        return new Sesion(token.getTokenValue(), auth.getName(), rol, fin);
+    }
+}

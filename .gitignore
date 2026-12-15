@@ -3,3 +3,7 @@ node_modules/
 dist/
 .angular/
 .env
+.env.*
+/backend/config/bici-local.properties
+/BiciQuito-tema5.zip
+/.github/modernize/
